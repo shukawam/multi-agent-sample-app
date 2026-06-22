@@ -1,10 +1,28 @@
+# Reusable fragments (x-* keys are ignored by Compose; used as YAML anchors).
+x-common: &common
+  networks:
+    - llm-o11y-network
+
+x-build: &build
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+x-otel-env: &otel-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+
 services:
   lgtm:
+    container_name: lgtm
+    <<: *common
     image: grafana/otel-lgtm:0.25.0
     ports:
       - "3000:3000"   # Grafana UI
       - "3200:3200"   # Tempo HTTP API (for trace queries)
+
   otel-collector:
+    container_name: otel-collector
+    <<: *common
     image: otel/opentelemetry-collector-contrib:0.149.0
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
@@ -13,131 +31,156 @@ services:
       - lgtm
     ports:
       - "4318:4318"
+
   kb-mcp:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    container_name: kb-mcp
+    <<:
+      - *common
+      - *build
     command: ["uv", "run", "python", "-m", "mcp_servers.kb_mcp.server"]
     environment:
+      <<: *otel-env
       FASTMCP_HOST: "0.0.0.0"
       FASTMCP_PORT: "8000"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     depends_on:
       - otel-collector
+
+  billing-mcp:
+    container_name: billing-mcp
+    <<:
+      - *common
+      - *build
+    command: ["uv", "run", "python", "-m", "mcp_servers.billing_mcp.server"]
+    environment:
+      <<: *otel-env
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8001"
+    depends_on:
+      - otel-collector
+
+  orders-mcp:
+    container_name: orders-mcp
+    <<:
+      - *common
+      - *build
+    command: ["uv", "run", "python", "-m", "mcp_servers.orders_mcp.server"]
+    environment:
+      <<: *otel-env
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8002"
+    depends_on:
+      - otel-collector
+
+  ticket-mcp:
+    container_name: ticket-mcp
+    <<:
+      - *common
+      - *build
+    command: ["uv", "run", "python", "-m", "mcp_servers.ticket_mcp.server"]
+    environment:
+      <<: *otel-env
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8003"
+    depends_on:
+      - otel-collector
+
   tech-support-agent:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    container_name: tech-support-agent
+    <<:
+      - *common
+      - *build
     command: ["uv", "run", "python", "-m", "services.tech_support_agent.main"]
     environment:
+      <<: *otel-env
       KB_MCP_URL: "http://kb-mcp:8000/mcp"
       TECH_SUPPORT_URL: "http://tech-support-agent:9002"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     depends_on:
       - kb-mcp
       - otel-collector
-  billing-mcp:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: ["uv", "run", "python", "-m", "mcp_servers.billing_mcp.server"]
-    environment:
-      FASTMCP_HOST: "0.0.0.0"
-      FASTMCP_PORT: "8001"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
-    depends_on:
-      - otel-collector
-  orders-mcp:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: ["uv", "run", "python", "-m", "mcp_servers.orders_mcp.server"]
-    environment:
-      FASTMCP_HOST: "0.0.0.0"
-      FASTMCP_PORT: "8002"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
-    depends_on:
-      - otel-collector
-  ticket-mcp:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: ["uv", "run", "python", "-m", "mcp_servers.ticket_mcp.server"]
-    environment:
-      FASTMCP_HOST: "0.0.0.0"
-      FASTMCP_PORT: "8003"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
-    depends_on:
-      - otel-collector
-  escalation-agent:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: ["uv", "run", "python", "-m", "services.escalation_agent.main"]
-    environment:
-      TICKET_MCP_URL: "http://ticket-mcp:8003/mcp"
-      ESCALATION_URL: "http://escalation-agent:9005"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
-    depends_on:
-      - ticket-mcp
-      - otel-collector
+
   billing-agent:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    container_name: billing-agent
+    <<:
+      - *common
+      - *build
     command: ["uv", "run", "python", "-m", "services.billing_agent.main"]
     environment:
+      <<: *otel-env
       BILLING_MCP_URL: "http://billing-mcp:8001/mcp"
       BILLING_URL: "http://billing-agent:9003"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     depends_on:
       - billing-mcp
       - otel-collector
+
+  escalation-agent:
+    container_name: escalation-agent
+    <<:
+      - *common
+      - *build
+    command: ["uv", "run", "python", "-m", "services.escalation_agent.main"]
+    environment:
+      <<: *otel-env
+      TICKET_MCP_URL: "http://ticket-mcp:8003/mcp"
+      ESCALATION_URL: "http://escalation-agent:9005"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+    depends_on:
+      - ticket-mcp
+      - otel-collector
+
   returns-agent:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    container_name: returns-agent
+    <<:
+      - *common
+      - *build
     command: ["uv", "run", "python", "-m", "services.returns_agent.main"]
     environment:
+      <<: *otel-env
       ORDERS_MCP_URL: "http://orders-mcp:8002/mcp"
       ESCALATION_URL: "http://escalation-agent:9005"
       RETURNS_URL: "http://returns-agent:9004"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     depends_on:
       - orders-mcp
       - escalation-agent
       - otel-collector
+
   triage-agent:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    container_name: triage-agent
+    <<:
+      - *common
+      - *build
     command: ["uv", "run", "python", "-m", "services.triage_agent.main"]
     environment:
+      <<: *otel-env
       TECH_SUPPORT_URL: "http://tech-support-agent:9002"
       BILLING_URL: "http://billing-agent:9003"
       RETURNS_URL: "http://returns-agent:9004"
       TRIAGE_URL: "http://triage-agent:9001"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     depends_on:
       - tech-support-agent
       - billing-agent
       - returns-agent
       - otel-collector
+
   frontend-api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    container_name: frontend-api
+    <<:
+      - *common
+      - *build
     command: ["uv", "run", "python", "-m", "services.frontend_api.main"]
     environment:
+      <<: *otel-env
       TRIAGE_URL: "http://triage-agent:9001"
-      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     ports:
       - "9000:9000"
     depends_on:
       - triage-agent
       - otel-collector
+
+networks:
+  llm-o11y-network:
+    name: llm-o11y-network
+    driver: bridge
