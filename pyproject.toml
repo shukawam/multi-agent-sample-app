@@ -1,0 +1,26 @@
+[project]
+name = "support-observability"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "a2a-sdk[http-server,telemetry]>=1.1.0",
+    "mcp>=1.28.0,<2",
+    "langgraph>=0.2",
+    "langchain-core>=0.3",
+    "anthropic>=0.40",
+    "opentelemetry-sdk>=1.33",
+    "opentelemetry-exporter-otlp-proto-http>=1.33",
+    "opentelemetry-instrumentation-httpx>=0.54b0",
+    "httpx>=0.27",
+    "pydantic>=2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["services", "mcp-servers", "tests"]
+
+[tool.setuptools.packages.find]
+include = ["services*", "mcp_servers*"]
