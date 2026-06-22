@@ -1,0 +1,18 @@
+{
+    "permissions": {
+        "allow": [
+            "Bash(docker compose:*)",
+            "Bash(docker ps:*)",
+            "Bash(docker logs:*)",
+            "Bash(uv:*)",
+            "Bash(python:*)",
+            "Bash(python3:*)",
+            "Bash(pytest:*)",
+            "Bash(ruff:*)",
+            "Bash(deck validate:*)",
+            "Bash(deck lint:*)",
+            "Bash(curl http://localhost:*)",
+            "Bash(curl -s http://localhost:*)"
+        ]
+    }
+}
