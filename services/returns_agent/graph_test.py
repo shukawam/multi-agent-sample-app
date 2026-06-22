@@ -1,5 +1,4 @@
 from services._shared.llm import FakeLLMClient
-from services._shared.obs import attributes as A
 from services.returns_agent.graph import build_handler
 
 
@@ -10,7 +9,9 @@ class _FakeMcp:
 
 class _FakeEscalation:
     def __init__(self): self.asked = []
-    async def ask(self, text): self.asked.append(text); return "Escalated. Ticket TKT-1 created."
+    async def ask(self, text):
+        self.asked.append(text)
+        return "Escalated. Ticket TKT-1 created."
 
 
 async def test_returns_answers_when_order_found(span_exporter):

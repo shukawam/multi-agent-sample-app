@@ -37,6 +37,58 @@ services:
     depends_on:
       - kb-mcp
       - otel-collector
+  billing-mcp:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["uv", "run", "python", "-m", "mcp_servers.billing_mcp.server"]
+    environment:
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8001"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on: [otel-collector]
+  orders-mcp:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["uv", "run", "python", "-m", "mcp_servers.orders_mcp.server"]
+    environment:
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8002"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on: [otel-collector]
+  ticket-mcp:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["uv", "run", "python", "-m", "mcp_servers.ticket_mcp.server"]
+    environment:
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8003"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on: [otel-collector]
+  escalation-agent:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["uv", "run", "python", "-m", "services.escalation_agent.main"]
+    environment:
+      TICKET_MCP_URL: "http://ticket-mcp:8003/mcp"
+      ESCALATION_URL: "http://escalation-agent:9005"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on: [ticket-mcp, otel-collector]
+  billing-agent:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["uv", "run", "python", "-m", "services.billing_agent.main"]
+    environment:
+      BILLING_MCP_URL: "http://billing-mcp:8001/mcp"
+      BILLING_URL: "http://billing-agent:9003"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on: [billing-mcp, otel-collector]
+  returns-agent:
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["uv", "run", "python", "-m", "services.returns_agent.main"]
+    environment:
+      ORDERS_MCP_URL: "http://orders-mcp:8002/mcp"
+      ESCALATION_URL: "http://escalation-agent:9005"
+      RETURNS_URL: "http://returns-agent:9004"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on: [orders-mcp, escalation-agent, otel-collector]
   triage-agent:
     build:
       context: ..
@@ -44,11 +96,15 @@ services:
     command: ["uv", "run", "python", "-m", "services.triage_agent.main"]
     environment:
       TECH_SUPPORT_URL: "http://tech-support-agent:9002"
+      BILLING_URL: "http://billing-agent:9003"
+      RETURNS_URL: "http://returns-agent:9004"
       TRIAGE_URL: "http://triage-agent:9001"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
       OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
     depends_on:
       - tech-support-agent
+      - billing-agent
+      - returns-agent
       - otel-collector
   frontend-api:
     build:
