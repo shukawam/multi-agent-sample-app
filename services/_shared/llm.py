@@ -1,4 +1,5 @@
 import json
+import os
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -70,3 +71,48 @@ class AnthropicLLMClient:
             _set_genai_attrs(span, provider="anthropic", model=model, system=system,
                              prompt=prompt, resp=resp)
             return resp
+
+
+class GatewayLLMClient:
+    """LLMClient that talks to an OpenAI-compatible endpoint (Kong AI Gateway route).
+
+    The gateway injects the real provider key, so `api_key` is a placeholder.
+    `provider` is the underlying provider name used for the gen_ai.provider.name span attribute.
+    """
+
+    def __init__(self, base_url: str, provider: str, api_key: str = "unused", client=None):
+        self._provider = provider
+        if client is not None:
+            self._client = client
+        else:
+            from openai import AsyncOpenAI
+            self._client = AsyncOpenAI(base_url=base_url, api_key=api_key)
+
+    async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
+        with _tracer.start_as_current_span(f"chat {model}") as span:
+            completion = await self._client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+            )
+            choice = completion.choices[0]
+            resp = LLMResponse(
+                text=choice.message.content or "",
+                model=completion.model,
+                input_tokens=completion.usage.prompt_tokens,
+                output_tokens=completion.usage.completion_tokens,
+                finish_reason=choice.finish_reason or "stop",
+            )
+            _set_genai_attrs(span, provider=self._provider, model=model,
+                             system=system, prompt=prompt, resp=resp)
+            return resp
+
+
+def gateway_llm_from_env() -> GatewayLLMClient:
+    """Build a GatewayLLMClient from LLM_GATEWAY_URL + LLM_PROVIDER (both required)."""
+    return GatewayLLMClient(
+        base_url=os.environ["LLM_GATEWAY_URL"],
+        provider=os.environ["LLM_PROVIDER"],
+    )

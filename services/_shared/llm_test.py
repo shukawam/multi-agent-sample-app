@@ -1,5 +1,7 @@
 
-from services._shared.llm import FakeLLMClient
+import types
+
+from services._shared.llm import FakeLLMClient, GatewayLLMClient, gateway_llm_from_env
 from services._shared.obs import attributes as A
 
 
@@ -27,3 +29,39 @@ async def test_fake_llm_captures_content_when_enabled(span_exporter, monkeypatch
     input_messages_json = span.attributes[A.GEN_AI_INPUT_MESSAGES]
     assert input_messages_json  # attribute is present and non-empty
     assert "my test prompt" in input_messages_json  # prompt text appears in captured content
+
+
+class _FakeCompletions:
+    async def create(self, *, model, messages):
+        return types.SimpleNamespace(
+            model="gpt-4o-mini",
+            choices=[types.SimpleNamespace(
+                message=types.SimpleNamespace(content="hi from gateway"),
+                finish_reason="stop")],
+            usage=types.SimpleNamespace(prompt_tokens=11, completion_tokens=4))
+
+
+class _FakeOpenAI:
+    def __init__(self):
+        self.chat = types.SimpleNamespace(completions=_FakeCompletions())
+
+
+async def test_gateway_llm_returns_response_and_emits_genai_span(span_exporter):
+    client = GatewayLLMClient(base_url="http://kong:8000/v1/openai",
+                              provider="openai", client=_FakeOpenAI())
+    resp = await client.chat(model="gpt-4o-mini", system="s", prompt="p")
+    assert resp.text == "hi from gateway"
+    assert resp.input_tokens == 11
+    assert resp.output_tokens == 4
+    span = span_exporter.get_finished_spans()[0]
+    assert span.name == "chat gpt-4o-mini"
+    assert span.attributes[A.GEN_AI_PROVIDER_NAME] == "openai"
+    assert span.attributes[A.GEN_AI_OPERATION_NAME] == "chat"
+
+
+def test_gateway_llm_from_env_reads_url_and_provider(monkeypatch):
+    monkeypatch.setenv("LLM_GATEWAY_URL", "http://kong:8000/v1/anthropic")
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+    client = gateway_llm_from_env()
+    assert isinstance(client, GatewayLLMClient)
+    assert client._provider == "anthropic"
