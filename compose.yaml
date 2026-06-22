@@ -180,6 +180,28 @@ services:
       - triage-agent
       - otel-collector
 
+  kong:
+    container_name: kong
+    <<: *common
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: "/kong/kong.yml"
+      KONG_PROXY_LISTEN: "0.0.0.0:8000"
+      KONG_ADMIN_LISTEN: "0.0.0.0:8001"
+      # Enable Kong's own tracing so the gateway hop joins the agent's W3C trace:
+      KONG_TRACING_INSTRUMENTATIONS: "all"
+      KONG_TRACING_SAMPLING_RATE: "1.0"
+      # Provider keys for the ai-proxy env-vault references (empty is OK for config validation):
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+    volumes:
+      - "./config/kong/kong.yml:/kong/kong.yml:ro"
+    depends_on:
+      - otel-collector
+    # Proxy port intentionally NOT published (a separate Kong owns this host's :8000).
+    # Agents reach it at http://kong:8000 over llm-o11y-network.
+
 networks:
   llm-o11y-network:
     name: llm-o11y-network

@@ -1,0 +1,54 @@
+_format_version: "3.0"
+
+services:
+  - name: anthropic-llm
+    url: http://localhost:32000      # placeholder; ai-proxy overrides the upstream
+    routes:
+      - name: anthropic-chat
+        paths:
+          - /v1/anthropic
+    plugins:
+      - name: ai-proxy
+        config:
+          route_type: llm/v1/chat
+          auth:
+            header_name: x-api-key
+            header_value: "{vault://env/ANTHROPIC_API_KEY}"
+          model:
+            provider: anthropic
+            name: claude-sonnet-4-6
+            options:
+              anthropic_version: "2023-06-01"
+          logging:
+            log_statistics: true
+            log_payloads: false
+
+  - name: openai-llm
+    url: http://localhost:32000
+    routes:
+      - name: openai-chat
+        paths:
+          - /v1/openai
+    plugins:
+      - name: ai-proxy
+        config:
+          route_type: llm/v1/chat
+          auth:
+            header_name: Authorization
+            header_value: "Bearer {vault://env/OPENAI_API_KEY}"
+          model:
+            provider: openai
+            name: gpt-4o-mini
+          logging:
+            log_statistics: true
+            log_payloads: false
+
+plugins:
+  - name: opentelemetry
+    config:
+      traces_endpoint: http://otel-collector:4318/v1/traces
+      resource_attributes:
+        service.name: kong-ai-gateway
+  - name: prometheus
+    config:
+      ai_metrics: true
