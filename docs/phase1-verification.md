@@ -11,21 +11,21 @@ This document describes how to run the full end-to-end verification once an Anth
 ### Step 1 — Configure
 
 ```bash
-cp infra/.env.example infra/.env
-# Edit infra/.env and set a real key:
+cp .env.example .env
+# Edit .env and set a real key (compose auto-loads ./.env):
 #   ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 ### Step 2 — Build and start the stack
 
 ```bash
-docker compose -f infra/docker-compose.yaml --env-file infra/.env up --build -d
+docker compose up --build -d
 ```
 
 Wait approximately 20–30 seconds for all services to become ready:
 
 ```bash
-docker compose -f infra/docker-compose.yaml ps
+docker compose ps
 ```
 
 All six services should show `Up` status: `lgtm`, `otel-collector`, `kb-mcp`, `tech-support-agent`, `triage-agent`, `frontend-api`.
@@ -45,7 +45,7 @@ Expected response:
 ### Step 4 — Tear down
 
 ```bash
-docker compose -f infra/docker-compose.yaml down -v
+docker compose down -v
 ```
 
 ---

@@ -18,7 +18,7 @@
 ```
 
 - **エージェント間 = A2A プロトコル**（JSON-RPC over HTTP, Agent Card）。**エージェント内部 = LangGraph**。**ツール = MCP**。
-- 6 サービス（`services/`）+ 5 MCP サーバ（`mcp-servers/`）+ 観測スタック（`infra/`）。
+- 6 サービス（`services/`）+ 4 MCP サーバ（`mcp_servers/`）+ 観測スタック（ルートの `compose.yaml` + `config/`）。
 
 ## 技術スタック
 
@@ -32,24 +32,30 @@
 ## リポジトリ構成
 
 ```
-services/{frontend-api,triage-agent,billing-agent,tech-support-agent,returns-agent,escalation-agent}/
+compose.yaml               # docker compose（ルートで自動検出）
+Dockerfile                 # 全 Python サービス共通イメージ
+.env.example               # ANTHROPIC_API_KEY 等（実体 .env は gitignore）
+config/<component>/        # コンポーネント別設定。例: config/otel-collector/config.yaml（今後 config/kong/ 等を追加）
+services/{frontend_api,triage_agent,billing_agent,tech_support_agent,returns_agent,escalation_agent}/
 services/_shared/          # OTel初期化・A2A/MCPクライアント・計装ヘルパの共通ライブラリ
-mcp-servers/{kb,orders,billing,ticket,status}-mcp/
-infra/                     # docker-compose, otel-collector-config, kong/, grafana/, langfuse/
-evals/                     # ゴールデンセット・評価ランナー
-scripts/                   # シナリオ再現・負荷・問題ON/OFF切替
-docs/specs/                # 設計仕様（正典）
+mcp_servers/{kb,billing,orders,ticket}_mcp/
+scripts/                   # send_inquiry.sh ほか
+docs/specs/                # 設計仕様（正典）。docs/plans/ 実装計画、docs/*-verification.md 検証手順
 ```
 
 各サービスは「1責務・明確な入出力・単独で起動&テスト可能」。OTel 初期化と計装ヘルパは `services/_shared/` に集約し、各サービスは薄く保つ。
 
-## 開発ワークフロー（実装が進むにつれ固める）
+## 開発ワークフロー
 
-- 起動: `docker compose -f infra/docker-compose.yaml up`
-- Python 依存は `uv` を使う。Lint/format は `ruff`、テストは `pytest`。
-- 観測確認: Grafana(Tempo) で 1 リクエストが frontend→triage→専門→MCP→LLM(Kong) まで **1 トレースに繋がる**こと、LLM スパンに `gen_ai.*`、MCP スパンに `mcp.*`/`gen_ai.tool.*` が付くこと。Langfuse にも同トレースが届くこと。
+よく使う操作はスキル化済み（`.claude/skills/`）。まずスキルを使う:
 
-> 実装フェーズ1（最小骨格: frontend→triage→tech-support→kb-mcp）で 1 サービス分の「正解パターン」を確立したら、それを元に新サービス/新 MCP のスキャフォルド手順をスキル化する。今は雛形が無いので未作成。
+- **`run-tests`** — 全テスト＋Lint（`uv run pytest` と `uv run ruff check .`）をまとめて実行。
+- **`run-stack`** — フルスタック起動（`docker compose up --build`。ルートの `compose.yaml` を自動検出、`.env` も自動読込）→ 起動確認・トレース確認の入口。
+- **`new-agent`** — 新しい専門エージェント／MCP サーバを既存パターン（Phase 1/2a で確立）でスキャフォルド。
+- **`otel-genai-instrumentation`** — 計装の正しい属性名・注意点（下記「落とし穴」も参照）。
+
+- Python 依存は `uv`。Lint/format は `ruff`、テストは `pytest`。Docker イメージ/依存はタグ・バージョンをピン留め。
+- 観測確認: Grafana(Tempo) で 1 リクエストが frontend→triage→専門→MCP→LLM まで **1 トレースに繋がる**こと、LLM スパンに `gen_ai.*`、MCP スパンに `mcp.*`/`gen_ai.tool.*` が付くこと。
 
 ## ⚠️ 落とし穴（「動いている標準」— ここを間違えやすい）
 

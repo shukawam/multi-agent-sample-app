@@ -66,7 +66,7 @@ visible in Grafana → Explore → Tempo by service name or trace ID.
 ## Verified in This Environment
 
 - **Unit / integration tests:** 27 tests pass (`uv run pytest -q`).
-- **Compose config:** `docker compose -f infra/docker-compose.yaml config` parses without
+- **Compose config:** `docker compose config` parses without
   errors. All 6 new services are present with correct env wiring.
 - **Ruff:** `uv run ruff check .` → `All checks passed!`
 

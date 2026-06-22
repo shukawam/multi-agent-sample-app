@@ -127,9 +127,11 @@ services/
   _shared/             # OTel初期化・A2A/MCPクライアント・計装ヘルパの共通ライブラリ
 mcp-servers/
   kb-mcp/  orders-mcp/  billing-mcp/  ticket-mcp/  status-mcp/
-infra/
-  docker-compose.yaml
-  otel-collector-config.yaml
+compose.yaml           # docker compose（ルート、自動検出）
+Dockerfile             # 全 Python サービス共通イメージ
+.env.example           # ANTHROPIC_API_KEY 等（実体 .env は gitignore）
+config/                # コンポーネント別設定（config/<component>/...）
+  otel-collector/config.yaml
   kong/ (declarative kong.yml, ai-proxy / ai-proxy-advanced 両構成)
   grafana/ (dashboards, datasources)
   langfuse/  phoenix/(optional)
