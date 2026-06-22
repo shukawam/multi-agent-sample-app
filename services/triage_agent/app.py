@@ -7,7 +7,11 @@ from services.triage_agent.router import build_handler
 
 
 def create_app():
-    downstreams = {"tech": AgentClient(os.environ["TECH_SUPPORT_URL"])}
+    downstreams = {
+        "tech": AgentClient(os.environ["TECH_SUPPORT_URL"]),
+        "billing": AgentClient(os.environ["BILLING_URL"]),
+        "returns": AgentClient(os.environ["RETURNS_URL"]),
+    }
     handler = build_handler(
         llm=AnthropicLLMClient(),
         model=os.getenv("TRIAGE_LLM_MODEL", "claude-haiku-4-5-20251001"),
