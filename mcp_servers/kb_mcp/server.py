@@ -1,7 +1,10 @@
+import os
+
 from mcp.server.fastmcp import FastMCP
 from mcp_servers.kb_mcp.data import KB_DOCS
 
-mcp = FastMCP("kb-mcp", json_response=True, stateless_http=True)
+_port = int(os.environ.get("FASTMCP_PORT", 8000))
+mcp = FastMCP("kb-mcp", json_response=True, stateless_http=True, port=_port)
 
 
 def search_kb(query: str) -> list[dict]:
