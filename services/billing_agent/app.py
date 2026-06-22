@@ -1,0 +1,16 @@
+import os
+
+from services._shared.a2a_app import build_agent_app
+from services._shared.llm import AnthropicLLMClient
+from services._shared.mcp_client import McpToolClient
+from services.billing_agent.graph import build_handler
+
+
+def create_app():
+    mcp = McpToolClient(os.environ["BILLING_MCP_URL"])  # required — no default
+    handler = build_handler(
+        mcp=mcp, llm=AnthropicLLMClient(),
+        model=os.getenv("LLM_MODEL", "claude-sonnet-4-6"))
+    return build_agent_app(
+        name="billing-agent", description="Answers billing and invoice questions.",
+        url=os.getenv("BILLING_URL", "http://localhost:9003"), handler=handler)
