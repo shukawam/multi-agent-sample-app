@@ -1,5 +1,7 @@
 import os
+
 import uvicorn
+
 from services._shared.obs.telemetry import init_telemetry
 from services.triage_agent.app import create_app
 

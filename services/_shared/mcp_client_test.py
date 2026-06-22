@@ -2,6 +2,7 @@ import os
 import socket
 import subprocess
 import time
+
 import pytest
 
 from services._shared.mcp_client import McpToolClient
@@ -9,7 +10,11 @@ from services._shared.obs import attributes as A
 
 
 def _free_port():
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
 
 
 @pytest.fixture
@@ -19,7 +24,8 @@ def kb_server():
     proc = subprocess.Popen(["uv", "run", "python", "-m", "mcp_servers.kb_mcp.server"], env=env)
     time.sleep(3)
     yield f"http://127.0.0.1:{port}/mcp"
-    proc.terminate(); proc.wait(timeout=10)
+    proc.terminate()
+    proc.wait(timeout=10)
 
 
 async def test_call_tool_returns_results_and_emits_mcp_span(kb_server, span_exporter):

@@ -10,7 +10,9 @@ _SYSTEM = ("You are a technical support agent. Answer ONLY using the provided "
            "knowledge-base context. If the context is empty, say you don't know.")
 
 
-def build_handler(*, mcp: McpToolClient, llm: LLMClient, model: str) -> Callable[[str], Awaitable[str]]:
+def build_handler(
+    *, mcp: McpToolClient, llm: LLMClient, model: str
+) -> Callable[[str], Awaitable[str]]:
     async def handler(text: str) -> str:
         with _tracer.start_as_current_span("invoke_agent tech-support-agent") as span:
             span.set_attribute(A.GEN_AI_AGENT_NAME, "tech-support-agent")

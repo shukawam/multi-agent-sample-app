@@ -1,5 +1,6 @@
 import httpx
 import pytest
+
 from services._shared.a2a_app import build_agent_app
 from services._shared.a2a_client import AgentClient
 

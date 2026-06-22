@@ -1,5 +1,7 @@
 import os
+
 import uvicorn
+
 from services._shared.a2a_client import AgentClient
 from services._shared.obs.telemetry import init_telemetry
 from services.frontend_api.app import create_app

@@ -11,7 +11,6 @@ Public interface (consumed by Tasks 7/8/9 – do NOT change):
 import uuid
 
 import httpx
-
 from a2a.client import ClientConfig, create_client
 from a2a.types.a2a_pb2 import Message, Part, Role, SendMessageRequest, StreamResponse
 

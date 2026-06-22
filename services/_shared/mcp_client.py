@@ -1,4 +1,5 @@
 import json
+
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -12,7 +13,7 @@ class McpToolClient:
     def __init__(self, base_url: str):
         self._base_url = base_url
 
-    async def call_tool(self, name: str, arguments: dict):
+    async def call_tool(self, name: str, arguments: dict) -> list[dict] | dict | str | None:
         with _tracer.start_as_current_span(f"execute_tool {name}") as span:
             span.set_attribute(A.GEN_AI_OPERATION_NAME, "execute_tool")
             span.set_attribute(A.GEN_AI_TOOL_NAME, name)

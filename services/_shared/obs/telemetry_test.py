@@ -1,4 +1,4 @@
-from services._shared.obs import telemetry, attributes
+from services._shared.obs import attributes, telemetry
 
 
 def test_attribute_constants_use_current_genai_names():

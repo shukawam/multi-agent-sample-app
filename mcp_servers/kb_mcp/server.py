@@ -1,6 +1,7 @@
 import os
 
 from mcp.server.fastmcp import FastMCP
+
 from mcp_servers.kb_mcp.data import KB_DOCS
 
 _port = int(os.environ.get("FASTMCP_PORT", 8000))

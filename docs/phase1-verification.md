@@ -75,6 +75,8 @@ POST /inquiries                     [frontend-api]
                                           [gen_ai.provider.name=anthropic, gen_ai.usage.input_tokens, gen_ai.usage.output_tokens]
 ```
 
+> **Note:** In Phase 1 the kb-mcp server intentionally emits no server-side span, so its absence as a separate trace node is expected — this is not a context-propagation bug; server-side `traceparent` extraction from MCP requests is planned for a later phase.
+
 ### Attributes to verify
 
 | Span | Key attributes |

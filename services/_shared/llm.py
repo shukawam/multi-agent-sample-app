@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from services._shared.obs import attributes as A
-from services._shared.obs.telemetry import get_tracer, capture_content_enabled
+from services._shared.obs.telemetry import capture_content_enabled, get_tracer
 
 _tracer = get_tracer("llm")
 
@@ -39,7 +39,10 @@ class LLMClient(Protocol):
 class FakeLLMClient:
     def __init__(self, reply: str, input_tokens: int = 10, output_tokens: int = 5,
                  finish_reason: str = "stop"):
-        self._reply, self._in, self._out, self._fin = reply, input_tokens, output_tokens, finish_reason
+        self._reply = reply
+        self._in = input_tokens
+        self._out = output_tokens
+        self._fin = finish_reason
 
     async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
         with _tracer.start_as_current_span(f"chat {model}") as span:

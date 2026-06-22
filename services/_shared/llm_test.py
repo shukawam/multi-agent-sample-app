@@ -1,4 +1,3 @@
-import pytest
 
 from services._shared.llm import FakeLLMClient
 from services._shared.obs import attributes as A

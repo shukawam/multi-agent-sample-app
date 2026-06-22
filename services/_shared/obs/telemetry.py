@@ -1,10 +1,11 @@
 import os
+
 from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
 _initialized = False
 
@@ -23,7 +24,7 @@ def init_telemetry(service_name: str) -> None:
     _initialized = True
 
 
-def get_tracer(name: str):
+def get_tracer(name: str) -> trace.Tracer:
     return trace.get_tracer(name)
 
 

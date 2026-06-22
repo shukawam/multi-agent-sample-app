@@ -8,9 +8,6 @@ Public interface (consumed by Tasks 7/8/9 – do NOT change):
     handler signature: async def (text: str) -> str
 """
 
-from starlette.applications import Starlette
-from starlette.routing import Route
-
 from a2a.server.agent_execution import AgentExecutor, RequestContext
 from a2a.server.events import EventQueue
 from a2a.server.request_handlers import DefaultRequestHandler
@@ -27,6 +24,7 @@ from a2a.types.a2a_pb2 import (
     Role,
 )
 from a2a.utils.constants import DEFAULT_RPC_URL, TransportProtocol
+from starlette.applications import Starlette
 
 
 class _HandlerExecutor(AgentExecutor):
