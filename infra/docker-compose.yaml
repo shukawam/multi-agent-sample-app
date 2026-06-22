@@ -1,0 +1,65 @@
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.25.0
+    ports:
+      - "3000:3000"   # Grafana UI
+      - "3200:3200"   # Tempo HTTP API (for trace queries)
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.149.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - "./otel-collector-config.yaml:/etc/otelcol/config.yaml"
+    depends_on:
+      - lgtm
+    ports:
+      - "4318:4318"
+  kb-mcp:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: ["uv", "run", "python", "-m", "mcp_servers.kb_mcp.server"]
+    environment:
+      FASTMCP_HOST: "0.0.0.0"
+      FASTMCP_PORT: "8000"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on:
+      - otel-collector
+  tech-support-agent:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: ["uv", "run", "python", "-m", "services.tech_support_agent.main"]
+    environment:
+      KB_MCP_URL: "http://kb-mcp:8000/mcp"
+      TECH_SUPPORT_URL: "http://tech-support-agent:9002"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on:
+      - kb-mcp
+      - otel-collector
+  triage-agent:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: ["uv", "run", "python", "-m", "services.triage_agent.main"]
+    environment:
+      TECH_SUPPORT_URL: "http://tech-support-agent:9002"
+      TRIAGE_URL: "http://triage-agent:9001"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    depends_on:
+      - tech-support-agent
+      - otel-collector
+  frontend-api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: ["uv", "run", "python", "-m", "services.frontend_api.main"]
+    environment:
+      TRIAGE_URL: "http://triage-agent:9001"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+    ports:
+      - "9000:9000"
+    depends_on:
+      - triage-agent
+      - otel-collector
