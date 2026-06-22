@@ -37,7 +37,24 @@ Template: `services/tech_support_agent/` (simple) or `services/returns_agent/` (
 
 - **Ports** (keep the convention): agents 9001–90xx, MCP servers 8000–80xx. Pick the next free one.
 - **Triage routing**: to make a new specialist reachable, add it to `services/triage_agent/app.py`'s `downstreams` dict (lowercase key) and add `<KEY>_URL` to the triage env in `compose.yaml`.
-- **compose.yaml**: add the service block (block-style YAML — `build:` then `context: .` / `dockerfile: Dockerfile`; block-style `depends_on:`). Set `OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"`, `ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"` (agents), and the `*_MCP_URL` / `*_URL` env. Validate with `docker compose config`.
+- **compose.yaml**: add the service block using the shared YAML anchors (defined at the top of the file). Pattern:
+  ```yaml
+    <name>:
+      container_name: <name>
+      <<:
+        - *common        # network: llm-o11y-network
+        - *build         # build: context . / Dockerfile
+      command: ["uv", "run", "python", "-m", "services.<name>_agent.main"]
+      environment:
+        <<: *otel-env    # OTEL_EXPORTER_OTLP_ENDPOINT
+        <X>_MCP_URL: "http://<x>-mcp:80NN/mcp"
+        <NAME>_URL: "http://<name>-agent:90NN"
+        ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"   # agents only
+      depends_on:
+        - <x>-mcp
+        - otel-collector
+  ```
+  MCP servers use the same shape but with `FASTMCP_HOST`/`FASTMCP_PORT` instead of the agent env. Always set `container_name`, merge `*common` (so it joins `llm-o11y-network`) and `*build`, and merge `*otel-env` into `environment`. Validate with `docker compose config`.
 
 ## Finish
 
