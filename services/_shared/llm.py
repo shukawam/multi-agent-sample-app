@@ -50,14 +50,15 @@ class FakeLLMClient:
 
 
 class AnthropicLLMClient:
-    def __init__(self, client=None):
+    def __init__(self, client=None, max_tokens: int = 512):
         import anthropic
         self._client = client or anthropic.AsyncAnthropic()
+        self._max_tokens = max_tokens
 
     async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
         with _tracer.start_as_current_span(f"chat {model}") as span:
             msg = await self._client.messages.create(
-                model=model, max_tokens=512, system=system,
+                model=model, max_tokens=self._max_tokens, system=system,
                 messages=[{"role": "user", "content": prompt}])
             resp = LLMResponse(
                 text=msg.content[0].text, model=msg.model,

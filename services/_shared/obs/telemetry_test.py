@@ -1,8 +1,3 @@
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry import trace
-
 from services._shared.obs import telemetry, attributes
 
 
@@ -11,17 +6,12 @@ def test_attribute_constants_use_current_genai_names():
     assert not hasattr(attributes, "GEN_AI_SYSTEM")  # renamed away; must not exist
 
 
-def test_get_tracer_emits_span_to_provider():
-    exporter = InMemorySpanExporter()
-    provider = TracerProvider()
-    provider.add_span_processor(SimpleSpanProcessor(exporter))
-    trace.set_tracer_provider(provider)
-
+def test_get_tracer_emits_span_to_provider(span_exporter):
     tracer = telemetry.get_tracer("test")
     with tracer.start_as_current_span("unit"):
         pass
 
-    spans = exporter.get_finished_spans()
+    spans = span_exporter.get_finished_spans()
     assert [s.name for s in spans] == ["unit"]
 
 
