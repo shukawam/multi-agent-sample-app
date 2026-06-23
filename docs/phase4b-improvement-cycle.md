@@ -171,7 +171,9 @@ No new observability backend was added in Phase 4b. The full cycle uses:
   request routed through `frontend-api → triage-agent → tech-support-agent → kb-mcp → Kong`.
 
 A live run requires `docker compose up` with `ANTHROPIC_API_KEY` (or another provider key)
-set in `.env`. See `docs/phase4b-verification.md` for the full end-to-end checklist.
+set in `.env`, then driving the stack with `bash scripts/send_inquiry.sh` and inspecting
+the trace in Grafana/Tempo (see `docs/phase1-verification.md` for the Grafana/Tempo steps and
+`docs/phase4a-improvement-cycle.md` for the sibling misrouting cycle).
 
 ---
 
