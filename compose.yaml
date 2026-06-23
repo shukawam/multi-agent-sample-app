@@ -269,7 +269,10 @@ services:
       KONG_TRACING_SAMPLING_RATE: "1.0"
       # Provider keys for the ai-proxy env-vault references (empty is OK for config validation):
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
-      OPENAI_API_KEY: "${OPENAI_API_KEY}"
+      # OpenAI は Authorization: Bearer <key> 形式。Kong の vault 参照はフィールド
+      # 値全体のときだけ解決されるため、"Bearer " を含めた完成形を 1 変数で渡し、
+      # kong.yml 側で {vault://env/OPENAI_AUTHORIZATION} を丸ごと参照する。
+      OPENAI_AUTHORIZATION: "Bearer ${OPENAI_API_KEY}"
     volumes:
       - "./config/kong/kong.yml:/kong/kong.yml:ro"
     depends_on:
@@ -484,9 +487,9 @@ services:
       LANGFUSE_INIT_PROJECT_NAME: "Support App"
       LANGFUSE_INIT_PROJECT_PUBLIC_KEY: "pk-lf-dev-0000000000000000"
       LANGFUSE_INIT_PROJECT_SECRET_KEY: "sk-lf-dev-0000000000000000"
-      LANGFUSE_INIT_USER_EMAIL: "dev@example.com"
-      LANGFUSE_INIT_USER_NAME: "dev"
-      LANGFUSE_INIT_USER_PASSWORD: "localdev123"
+      LANGFUSE_INIT_USER_EMAIL: "demo@example.com"
+      LANGFUSE_INIT_USER_NAME: "demo"
+      LANGFUSE_INIT_USER_PASSWORD: "password"
 
 networks:
   llm-o11y-network:

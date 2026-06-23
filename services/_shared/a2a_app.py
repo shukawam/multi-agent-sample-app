@@ -24,7 +24,9 @@ from a2a.types.a2a_pb2 import (
     Role,
 )
 from a2a.utils.constants import DEFAULT_RPC_URL, TransportProtocol
+from opentelemetry.instrumentation.asgi import OpenTelemetryMiddleware
 from starlette.applications import Starlette
+from starlette.middleware import Middleware
 
 
 class _HandlerExecutor(AgentExecutor):
@@ -102,4 +104,7 @@ def build_agent_app(*, name: str, description: str, url: str, handler) -> Starle
         rpc_url=DEFAULT_RPC_URL,
     )
 
-    return Starlette(routes=routes)
+    # Server-side trace context propagation: the A2A caller (httpx, instrumented)
+    # injects W3C traceparent on the outbound request; this ASGI middleware extracts
+    # it so this agent's spans continue the SAME trace instead of starting a new root.
+    return Starlette(routes=routes, middleware=[Middleware(OpenTelemetryMiddleware)])

@@ -23,7 +23,17 @@ class McpToolClient:
                     await session.initialize()
                     result = await session.call_tool(name, arguments)
             # FastMCP returns structured content; prefer structuredContent, else text.
-            if getattr(result, "structuredContent", None) is not None:
-                return result.structuredContent
+            structured = getattr(result, "structuredContent", None)
+            if structured is not None:
+                return _unwrap(structured)
             texts = [c.text for c in result.content if getattr(c, "type", None) == "text"]
-            return json.loads(texts[0]) if texts else None
+            return _unwrap(json.loads(texts[0])) if texts else None
+
+
+def _unwrap(value):
+    # FastMCP wraps non-object tool returns (e.g. list[dict]) under a single
+    # "result" key to satisfy the JSON-Schema output contract. Object returns
+    # (a plain dict) are passed through unwrapped, so peel only that wrapper.
+    if isinstance(value, dict) and list(value.keys()) == ["result"]:
+        return value["result"]
+    return value

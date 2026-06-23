@@ -32,7 +32,11 @@ async def test_fake_llm_captures_content_when_enabled(span_exporter, monkeypatch
 
 
 class _FakeCompletions:
-    async def create(self, *, model, messages):
+    def __init__(self):
+        self.last_kwargs = None
+
+    async def create(self, *, model, messages, max_tokens=None):
+        self.last_kwargs = {"model": model, "max_tokens": max_tokens}
         return types.SimpleNamespace(
             model="gpt-4o-mini",
             choices=[types.SimpleNamespace(
@@ -47,9 +51,12 @@ class _FakeOpenAI:
 
 
 async def test_gateway_llm_returns_response_and_emits_genai_span(span_exporter):
+    fake = _FakeOpenAI()
     client = GatewayLLMClient(base_url="http://kong:8000/v1/openai",
-                              provider="openai", client=_FakeOpenAI())
+                              provider="openai", client=fake, max_tokens=256)
     resp = await client.chat(model="gpt-4o-mini", system="s", prompt="p")
+    # max_tokens must be forwarded — Anthropic requires it via the gateway.
+    assert fake.chat.completions.last_kwargs["max_tokens"] == 256
     assert resp.text == "hi from gateway"
     assert resp.input_tokens == 11
     assert resp.output_tokens == 4

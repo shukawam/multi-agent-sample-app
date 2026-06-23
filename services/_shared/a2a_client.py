@@ -8,11 +8,17 @@ Public interface (consumed by Tasks 7/8/9 – do NOT change):
     async def ask(self, text: str) -> str
 """
 
+import os
 import uuid
 
 import httpx
 from a2a.client import ClientConfig, create_client
 from a2a.types.a2a_pb2 import Message, Part, Role, SendMessageRequest, StreamResponse
+
+# httpx defaults to a 5s timeout, far too short for an A2A hop that fans out to
+# an LLM classify + a downstream specialist (LLM + MCP). Use a generous default
+# so the chain isn't cut off mid-call; override with A2A_CLIENT_TIMEOUT (seconds).
+_DEFAULT_TIMEOUT = float(os.environ.get("A2A_CLIENT_TIMEOUT", "120"))
 
 
 class AgentClient:
@@ -44,7 +50,8 @@ class AgentClient:
             ValueError: If no text part is found in the response.
         """
         own_client = self._http is None
-        http = self._http or httpx.AsyncClient(base_url=self._base_url)
+        http = self._http or httpx.AsyncClient(
+            base_url=self._base_url, timeout=_DEFAULT_TIMEOUT)
         try:
             config = ClientConfig(streaming=False, httpx_client=http)
             client = await create_client(self._base_url, client_config=config)

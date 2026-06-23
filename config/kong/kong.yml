@@ -34,8 +34,12 @@ services:
         config:
           route_type: llm/v1/chat
           auth:
+            # Kong は vault 参照を「フィールド値全体」のときだけ解決する。
+            # "Bearer {vault://...}" のように接頭辞を付けると解決されず、リテラル
+            # 文字列がそのまま OpenAI に送られて 401 になる。Bearer ごと 1 つの
+            # env 変数 (OPENAI_AUTHORIZATION = "Bearer sk-...") に詰めて全体を参照する。
             header_name: Authorization
-            header_value: "Bearer {vault://env/OPENAI_API_KEY}"
+            header_value: "{vault://env/OPENAI_AUTHORIZATION}"
           model:
             provider: openai
             name: gpt-4o-mini

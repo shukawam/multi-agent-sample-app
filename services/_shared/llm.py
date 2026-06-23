@@ -105,8 +105,10 @@ class GatewayLLMClient:
     `provider` is the underlying provider name used for the gen_ai.provider.name span attribute.
     """
 
-    def __init__(self, base_url: str, provider: str, api_key: str = "unused", client=None):
+    def __init__(self, base_url: str, provider: str, api_key: str = "unused", client=None,
+                 max_tokens: int = 512):
         self._provider = provider
+        self._max_tokens = max_tokens
         if client is not None:
             self._client = client
         else:
@@ -116,8 +118,11 @@ class GatewayLLMClient:
     async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
         start = time.monotonic()
         with _tracer.start_as_current_span(f"chat {model}") as span:
+            # max_tokens is optional for OpenAI but REQUIRED by Anthropic; the gateway
+            # forwards it verbatim, so always send it to keep both providers happy.
             completion = await self._client.chat.completions.create(
                 model=model,
+                max_tokens=self._max_tokens,
                 messages=[
                     {"role": "system", "content": system},
                     {"role": "user", "content": prompt},

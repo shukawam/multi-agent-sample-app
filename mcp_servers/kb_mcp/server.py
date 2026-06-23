@@ -4,8 +4,11 @@ from mcp.server.fastmcp import FastMCP
 
 from mcp_servers.kb_mcp.data import KB_DOCS
 
+# FastMCP は既定で 127.0.0.1 にバインドするため、他コンテナから到達できない。
+# コンテナ間で叩けるよう 0.0.0.0 を既定にする（env で上書き可）。
+_host = os.environ.get("FASTMCP_HOST", "0.0.0.0")
 _port = int(os.environ.get("FASTMCP_PORT", 8000))
-mcp = FastMCP("kb-mcp", json_response=True, stateless_http=True, port=_port)
+mcp = FastMCP("kb-mcp", json_response=True, stateless_http=True, host=_host, port=_port)
 
 
 def search_kb(query: str) -> list[dict]:
