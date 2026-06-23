@@ -25,6 +25,9 @@ services:
     ports:
       - "3000:3000"   # Grafana UI
       - "3200:3200"   # Tempo HTTP API (for trace queries)
+    volumes:
+      - "./config/grafana/dashboards:/config/grafana/dashboards:ro"
+      - "./config/grafana/provisioning/dashboards/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/llm-o11y.yaml:ro"
 
   otel-collector:
     container_name: otel-collector

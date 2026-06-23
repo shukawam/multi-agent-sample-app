@@ -1,0 +1,7 @@
+apiVersion: 1
+
+providers:
+  - name: llm-o11y
+    type: file
+    options:
+      path: /config/grafana/dashboards
