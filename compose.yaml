@@ -289,7 +289,7 @@ services:
     container_name: langfuse-postgres
     <<: *common
     profiles: ["langfuse"]
-    image: docker.io/postgres:17
+    image: docker.io/postgres:17.5
     restart: always
     environment:
       POSTGRES_USER: postgres
@@ -330,7 +330,7 @@ services:
     container_name: langfuse-minio
     <<: *common
     profiles: ["langfuse"]
-    image: cgr.dev/chainguard/minio:latest
+    image: docker.io/minio/minio:RELEASE.2025-05-24T17-08-30Z
     restart: always
     entrypoint: sh
     command: -c 'mkdir -p /data/langfuse && minio server --address ":9000" --console-address ":9001" /data'
@@ -352,7 +352,7 @@ services:
     container_name: langfuse-redis
     <<: *common
     profiles: ["langfuse"]
-    image: docker.io/redis:7
+    image: docker.io/redis:7.4
     restart: always
     command: >
       --requirepass myredissecret
@@ -369,7 +369,7 @@ services:
     container_name: langfuse-worker
     <<: *common
     profiles: ["langfuse"]
-    image: docker.io/langfuse/langfuse-worker:3
+    image: docker.io/langfuse/langfuse-worker:3.154.1
     restart: always
     depends_on:
       langfuse-postgres:
@@ -381,7 +381,7 @@ services:
       langfuse-clickhouse:
         condition: service_healthy
     environment:
-      NEXTAUTH_URL: "http://localhost:3001"
+      NEXTAUTH_SECRET: mysecret
       DATABASE_URL: "postgresql://postgres:postgres@langfuse-postgres:5432/postgres"
       SALT: "mysalt"
       ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
@@ -423,7 +423,7 @@ services:
     container_name: langfuse-web
     <<: *common
     profiles: ["langfuse"]
-    image: docker.io/langfuse/langfuse:3
+    image: docker.io/langfuse/langfuse:3.154.1
     restart: always
     depends_on:
       langfuse-postgres:
