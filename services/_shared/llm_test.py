@@ -67,3 +67,29 @@ def test_gateway_llm_from_env_reads_url_and_provider(monkeypatch):
     client = gateway_llm_from_env()
     assert isinstance(client, GatewayLLMClient)
     assert client._provider == "anthropic"
+
+
+def _find_metric(metric_reader, name):
+    data = metric_reader.get_metrics_data()
+    for rm in data.resource_metrics:
+        for sm in rm.scope_metrics:
+            for m in sm.metrics:
+                if m.name == name:
+                    return m
+    return None
+
+
+async def test_chat_records_token_usage_and_duration_metrics(metric_reader, span_exporter):
+    await FakeLLMClient(reply="hi", input_tokens=12, output_tokens=3).chat(
+        model="m", system="s", prompt="p")
+    usage = _find_metric(metric_reader, A.METRIC_GEN_AI_CLIENT_TOKEN_USAGE)
+    dur = _find_metric(metric_reader, A.METRIC_GEN_AI_CLIENT_OPERATION_DURATION)
+    assert usage is not None and dur is not None
+    token_types = {
+        dp.attributes.get(A.GEN_AI_TOKEN_TYPE)
+        for dp in usage.data.data_points
+    }
+    assert {"input", "output"} <= token_types
+    # provider/model attributes present on the duration metric
+    assert any(dp.attributes.get(A.GEN_AI_PROVIDER_NAME) == "fake"
+               for dp in dur.data.data_points)

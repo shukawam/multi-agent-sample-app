@@ -1,12 +1,20 @@
 import json
 import os
+import time
 from dataclasses import dataclass
 from typing import Protocol
 
 from services._shared.obs import attributes as A
-from services._shared.obs.telemetry import capture_content_enabled, get_tracer
+from services._shared.obs.telemetry import capture_content_enabled, get_meter, get_tracer
 
 _tracer = get_tracer("llm")
+_meter = get_meter("llm")
+_token_usage = _meter.create_histogram(
+    A.METRIC_GEN_AI_CLIENT_TOKEN_USAGE, unit="{token}",
+    description="Number of tokens used in the GenAI request/response")
+_op_duration = _meter.create_histogram(
+    A.METRIC_GEN_AI_CLIENT_OPERATION_DURATION, unit="s",
+    description="GenAI client operation duration")
 
 
 @dataclass
@@ -16,6 +24,17 @@ class LLMResponse:
     input_tokens: int
     output_tokens: int
     finish_reason: str
+
+
+def _record_genai_metrics(*, provider: str, model: str, resp: "LLMResponse", duration_s: float):
+    base = {
+        A.GEN_AI_OPERATION_NAME: "chat",
+        A.GEN_AI_PROVIDER_NAME: provider,
+        A.GEN_AI_REQUEST_MODEL: model,
+    }
+    _op_duration.record(duration_s, base)
+    _token_usage.record(resp.input_tokens, {**base, A.GEN_AI_TOKEN_TYPE: "input"})
+    _token_usage.record(resp.output_tokens, {**base, A.GEN_AI_TOKEN_TYPE: "output"})
 
 
 def _set_genai_attrs(span, *, provider, model, system, prompt, resp: "LLMResponse"):
@@ -46,10 +65,13 @@ class FakeLLMClient:
         self._fin = finish_reason
 
     async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
+        start = time.monotonic()
         with _tracer.start_as_current_span(f"chat {model}") as span:
             resp = LLMResponse(self._reply, model, self._in, self._out, self._fin)
             _set_genai_attrs(span, provider="fake", model=model, system=system,
                              prompt=prompt, resp=resp)
+            _record_genai_metrics(provider="fake", model=model, resp=resp,
+                                  duration_s=time.monotonic() - start)
             return resp
 
 
@@ -60,6 +82,7 @@ class AnthropicLLMClient:
         self._max_tokens = max_tokens
 
     async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
+        start = time.monotonic()
         with _tracer.start_as_current_span(f"chat {model}") as span:
             msg = await self._client.messages.create(
                 model=model, max_tokens=self._max_tokens, system=system,
@@ -70,6 +93,8 @@ class AnthropicLLMClient:
                 finish_reason=msg.stop_reason or "stop")
             _set_genai_attrs(span, provider="anthropic", model=model, system=system,
                              prompt=prompt, resp=resp)
+            _record_genai_metrics(provider="anthropic", model=model, resp=resp,
+                                  duration_s=time.monotonic() - start)
             return resp
 
 
@@ -89,6 +114,7 @@ class GatewayLLMClient:
             self._client = AsyncOpenAI(base_url=base_url, api_key=api_key)
 
     async def chat(self, *, model: str, system: str, prompt: str) -> LLMResponse:
+        start = time.monotonic()
         with _tracer.start_as_current_span(f"chat {model}") as span:
             completion = await self._client.chat.completions.create(
                 model=model,
@@ -107,6 +133,8 @@ class GatewayLLMClient:
             )
             _set_genai_attrs(span, provider=self._provider, model=model,
                              system=system, prompt=prompt, resp=resp)
+            _record_genai_metrics(provider=self._provider, model=model, resp=resp,
+                                  duration_s=time.monotonic() - start)
             return resp
 
 
