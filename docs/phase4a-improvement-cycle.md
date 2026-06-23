@@ -36,7 +36,7 @@ The `evals/` harness measures routing accuracy offline — no live traffic neede
 uv run python -m evals.run_routing_eval --scripted good
 uv run python -m evals.run_routing_eval --scripted confused
 
-# Live (needs Kong + provider keys; LLM_GATEWAY_URL + LLM_PROVIDER env vars)
+# Live (needs Kong + provider keys; LLM_GATEWAY_URL + LLM_PROVIDER, optional TRIAGE_LLM_MODEL [default gpt-4o-mini])
 uv run python -m evals.run_routing_eval --live
 ```
 
@@ -119,7 +119,7 @@ From the MISROUTED lines and the trace evidence:
 3. Improve `_GOOD_SYSTEM` if the real baseline prompt is insufficient (add examples, clarify route boundaries, etc.).
 4. Disable `SEED_MISROUTING` to restore the prompt path for the next measurement.
 
-The live trace's captured system prompt (`gen_ai.input_messages` if `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`) can be compared before/after to validate the change is wired correctly.
+The live trace's captured system prompt (`gen_ai.input.messages` if `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`) can be compared before/after to validate the change is wired correctly.
 
 ### Step 4: Re-measure
 
@@ -134,7 +134,7 @@ The before/after accuracy numbers plus the trace evidence (`support.fault` gone,
 
 This entire cycle uses only what was built in Phases 1–3b:
 
-- **Traces** (Tempo via OTel Collector): `support.fault`, `support.route`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.input_messages` (opt-in).
+- **Traces** (Tempo via OTel Collector): `support.fault`, `support.route`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.input.messages` (opt-in).
 - **Metrics** (Prometheus): `gen_ai.client.token.usage`, `gen_ai.client.operation.duration` — visible in Grafana dashboards.
 - **Offline eval** (`evals/`): deterministic golden-set harness, no live model needed for CI.
 
