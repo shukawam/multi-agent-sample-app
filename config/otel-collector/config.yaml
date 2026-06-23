@@ -8,8 +8,18 @@ processors:
 exporters:
   otlp_http/lgtm:
     endpoint: http://lgtm:4318
+  otlp_http/langfuse:
+    endpoint: http://langfuse-web:3000/api/public/otel
+    headers:
+      Authorization: "Basic cGstbGYtZGV2LTAwMDAwMDAwMDAwMDAwMDA6c2stbGYtZGV2LTAwMDAwMDAwMDAwMDAwMDA="
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 30s
+    sending_queue:
+      enabled: true
+      queue_size: 1000
 service:
   pipelines:
-    traces:  { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
+    traces:  { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm, otlp_http/langfuse] }
     metrics: { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
     logs:    { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
