@@ -34,3 +34,5 @@ async def test_handler_grounds_answer_and_emits_agent_span(span_exporter):
     agent_span = [s for s in span_exporter.get_finished_spans()
                   if s.name == "invoke_agent tech-support-agent"][0]
     assert agent_span.attributes[A.GEN_AI_AGENT_NAME] == "tech-support-agent"
+    chat_span = next(s for s in span_exporter.get_finished_spans() if s.name.startswith("chat "))
+    assert chat_span.parent is not None and chat_span.parent.span_id == agent_span.context.span_id

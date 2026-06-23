@@ -16,13 +16,20 @@ class _FakeEscalation:
 
 async def test_returns_answers_when_order_found(span_exporter):
     mcp = _FakeMcp([{"order_id": "ord-100", "item": "Widget Pro", "status": "delivered"}])
+    esc = _FakeEscalation()
     handler = build_handler(mcp=mcp, llm=FakeLLMClient(reply="Your return is approved."),
-                            model="claude-test", escalation=_FakeEscalation())
+                            model="claude-test", escalation=esc)
     answer = await handler("I want to return ord-100")
     assert "approved" in answer.lower()
     names = [s.name for s in span_exporter.get_finished_spans()]
     assert "invoke_agent returns-agent" in names
     assert "chat claude-test" in names
+    agent_span = next(s for s in span_exporter.get_finished_spans()
+                      if s.name == "invoke_agent returns-agent")
+    assert "support.escalated" not in agent_span.attributes
+    assert esc.asked == []
+    chat_span = next(s for s in span_exporter.get_finished_spans() if s.name.startswith("chat "))
+    assert chat_span.parent is not None and chat_span.parent.span_id == agent_span.context.span_id
 
 
 async def test_returns_escalates_when_order_not_found(span_exporter):

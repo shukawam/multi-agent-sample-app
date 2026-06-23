@@ -10,6 +10,7 @@ from services._shared.obs import attributes as A
 
 
 def _free_port():
+    # TOCTOU window is acceptable for an integration test.
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     p = s.getsockname()[1]
@@ -22,7 +23,14 @@ def kb_server():
     port = _free_port()
     env = {**os.environ, "FASTMCP_PORT": str(port)}
     proc = subprocess.Popen(["uv", "run", "python", "-m", "mcp_servers.kb_mcp.server"], env=env)
-    time.sleep(3)
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        try:
+            sock = socket.create_connection(("127.0.0.1", port), 0.5)
+            sock.close()
+            break
+        except OSError:
+            time.sleep(0.2)
     yield f"http://127.0.0.1:{port}/mcp"
     proc.terminate()
     proc.wait(timeout=10)

@@ -53,6 +53,8 @@ async def test_gateway_llm_returns_response_and_emits_genai_span(span_exporter):
     assert resp.text == "hi from gateway"
     assert resp.input_tokens == 11
     assert resp.output_tokens == 4
+    assert resp.model == "gpt-4o-mini"
+    assert resp.finish_reason == "stop"
     span = span_exporter.get_finished_spans()[0]
     assert span.name == "chat gpt-4o-mini"
     assert span.attributes[A.GEN_AI_PROVIDER_NAME] == "openai"

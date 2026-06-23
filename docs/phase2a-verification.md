@@ -52,12 +52,12 @@ For the unknown-order escalation path the deepest expected chain is:
 ```
 POST /inquiries
   └── A2A invoke_agent triage-agent
-        └── chat <model>
-              └── A2A invoke_agent returns-agent
-                    └── execute_tool lookup_order
-                    └── A2A invoke_agent escalation-agent
-                          └── chat <model>
-                                └── execute_tool create_ticket
+        ├── chat <model>
+        └── A2A invoke_agent returns-agent
+              └── execute_tool lookup_order
+              └── A2A invoke_agent escalation-agent
+                    └── chat <model>
+                          └── execute_tool create_ticket
 ```
 
 All spans carry `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318` and are
