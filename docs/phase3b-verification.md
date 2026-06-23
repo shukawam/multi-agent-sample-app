@@ -131,11 +131,16 @@ histogram_quantile(0.95,
 )
 ```
 
-> **Note on `ai_llm_provider_latency`:** the histogram form above is assumed.
-> If Kong emits it as a gauge instead, switch to:
-> `avg by (ai_provider) (ai_llm_provider_latency)`.
-> Confirm with `curl -s http://localhost:8001/metrics | grep ai_llm_provider_latency`
-> when traffic first flows.
+> **Note on the `ai_llm_*` names (unverified until traffic flows):** the Kong
+> AI metric names/labels above are best-effort and must be confirmed against
+> Kong 3.9's actual output. In particular Kong's `prometheus` plugin is likely
+> to emit provider latency as `ai_llm_provider_latency_ms_bucket` (a histogram
+> in **milliseconds**, note the `_ms` suffix), and the labels may include
+> `workspace`/`route` alongside `ai_provider`/`ai_model`. When traffic first
+> flows, run `curl -s http://localhost:8001/metrics | grep ai_llm` and adjust:
+> the metric name (`_ms`), the panel unit (ms vs s), the `by (...)` labels, and
+> — if latency turns out to be a gauge rather than a histogram — switch the
+> query to `avg by (ai_provider) (ai_llm_provider_latency...)`.
 
 ---
 
