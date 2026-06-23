@@ -1,5 +1,6 @@
 from services._shared.llm import FakeLLMClient
-from services.triage_agent.router import build_handler
+from services._shared.obs import attributes as A
+from services.triage_agent.router import build_classifier, build_handler
 
 
 class _FakeAgent:
@@ -36,3 +37,40 @@ async def test_triage_unknown_route_falls_back_to_first():
     handler = build_handler(llm=FakeLLMClient(reply="weather"),
                             model="claude-test", downstreams=agents)
     assert await handler("x") == "T"
+
+
+async def test_classifier_returns_matched_route(monkeypatch):
+    monkeypatch.delenv("SEED_MISROUTING", raising=False)
+    classify = build_classifier(
+        llm=FakeLLMClient(reply="billing"), model="m",
+        routes=["tech", "billing", "returns"])
+    assert await classify("invoice question") == "billing"
+
+
+async def test_classifier_unknown_falls_back_to_first(monkeypatch):
+    monkeypatch.delenv("SEED_MISROUTING", raising=False)
+    classify = build_classifier(
+        llm=FakeLLMClient(reply="weather"), model="m", routes=["tech", "billing"])
+    assert await classify("x") == "tech"
+
+
+async def test_handler_marks_fault_span_when_misrouting_enabled(monkeypatch, span_exporter):
+    monkeypatch.setenv("SEED_MISROUTING", "true")
+    handler = build_handler(
+        llm=FakeLLMClient(reply="tech"), model="m",
+        downstreams={"tech": _FakeAgent("ok")})
+    await handler("anything")
+    span = next(s for s in span_exporter.get_finished_spans()
+                if s.name == "invoke_agent triage-agent")
+    assert span.attributes[A.SUPPORT_FAULT] == "misrouting"
+
+
+async def test_handler_no_fault_attr_when_disabled(monkeypatch, span_exporter):
+    monkeypatch.delenv("SEED_MISROUTING", raising=False)
+    handler = build_handler(
+        llm=FakeLLMClient(reply="tech"), model="m",
+        downstreams={"tech": _FakeAgent("ok")})
+    await handler("anything")
+    span = next(s for s in span_exporter.get_finished_spans()
+                if s.name == "invoke_agent triage-agent")
+    assert A.SUPPORT_FAULT not in span.attributes
