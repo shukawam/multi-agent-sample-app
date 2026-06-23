@@ -94,10 +94,12 @@ services:
       <<: *otel-env
       KB_MCP_URL: "http://kb-mcp:8000/mcp"
       TECH_SUPPORT_URL: "http://tech-support-agent:9002"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      LLM_GATEWAY_URL: "http://kong:8000/v1/anthropic"
+      LLM_PROVIDER: "anthropic"
     depends_on:
       - kb-mcp
       - otel-collector
+      - kong
 
   billing-agent:
     container_name: billing-agent
@@ -109,10 +111,12 @@ services:
       <<: *otel-env
       BILLING_MCP_URL: "http://billing-mcp:8001/mcp"
       BILLING_URL: "http://billing-agent:9003"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      LLM_GATEWAY_URL: "http://kong:8000/v1/anthropic"
+      LLM_PROVIDER: "anthropic"
     depends_on:
       - billing-mcp
       - otel-collector
+      - kong
 
   escalation-agent:
     container_name: escalation-agent
@@ -124,10 +128,13 @@ services:
       <<: *otel-env
       TICKET_MCP_URL: "http://ticket-mcp:8003/mcp"
       ESCALATION_URL: "http://escalation-agent:9005"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      LLM_GATEWAY_URL: "http://kong:8000/v1/openai"
+      LLM_PROVIDER: "openai"
+      LLM_MODEL: "gpt-4o-mini"
     depends_on:
       - ticket-mcp
       - otel-collector
+      - kong
 
   returns-agent:
     container_name: returns-agent
@@ -140,11 +147,13 @@ services:
       ORDERS_MCP_URL: "http://orders-mcp:8002/mcp"
       ESCALATION_URL: "http://escalation-agent:9005"
       RETURNS_URL: "http://returns-agent:9004"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      LLM_GATEWAY_URL: "http://kong:8000/v1/anthropic"
+      LLM_PROVIDER: "anthropic"
     depends_on:
       - orders-mcp
       - escalation-agent
       - otel-collector
+      - kong
 
   triage-agent:
     container_name: triage-agent
@@ -158,12 +167,15 @@ services:
       BILLING_URL: "http://billing-agent:9003"
       RETURNS_URL: "http://returns-agent:9004"
       TRIAGE_URL: "http://triage-agent:9001"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+      LLM_GATEWAY_URL: "http://kong:8000/v1/openai"
+      LLM_PROVIDER: "openai"
+      TRIAGE_LLM_MODEL: "gpt-4o-mini"
     depends_on:
       - tech-support-agent
       - billing-agent
       - returns-agent
       - otel-collector
+      - kong
 
   frontend-api:
     container_name: frontend-api
