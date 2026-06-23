@@ -6,7 +6,7 @@ This keeps teaching problems opt-in and observable rather than baked into code.
 
 import os
 
-KNOWN_FAULTS = ["misrouting"]
+KNOWN_FAULTS = ["misrouting", "hallucination"]
 _TRUTHY = {"1", "true", "yes"}
 
 
