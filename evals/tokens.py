@@ -1,4 +1,21 @@
+"""トークン推定ユーティリティ。
+
+コスト評価（eval）内でプロンプト長からおおまかな入力トークン数を計算するための関数を提供する。
+実際のプロダクションでは LLM レスポンスに含まれるトークン数（input_tokens）を使うが、
+評価ハーネスでは API キー不要で決定的に動かすためここで推定する。
+"""
+
+
 def estimate_tokens(text: str) -> int:
-    """Rough token estimate (~4 chars/token). For deterministic eval only;
-    the live system uses real provider token counts from the LLM response."""
+    """テキスト長から入力トークン数を概算する（約 4 文字 = 1 トークン）。
+
+    精度より決定性を優先した粗い推定。コスト評価（eval）専用であり、
+    ライブシステムでは LLM レスポンスの実際のトークン数を使うこと。
+
+    Args:
+        text: トークン数を推定したいテキスト文字列。
+
+    Returns:
+        推定トークン数（最小 1）。
+    """
     return max(1, len(text) // 4)

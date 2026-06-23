@@ -1,11 +1,20 @@
-"""Shared A2A server wrapper.
+"""A2A サーバラッパ: シンプルなハンドラ関数を A2A 準拠 ASGI アプリに変換する。
 
-Provides ``build_agent_app`` which wraps a simple async text handler in an
-A2A-compliant ASGI application.
+A2A（Agent-to-Agent）プロトコルは JSON-RPC over HTTP で動作する。
+このモジュールの `build_agent_app` に `async def (text: str) -> str` の
+ハンドラを渡すだけで、A2A 準拠の Starlette ASGI アプリが得られる。
 
-Public interface (consumed by Tasks 7/8/9 – do NOT change):
+生成される ASGI アプリが提供するルート:
+  - Agent Card エンドポイント: エージェントのメタ情報（名前・スキル・URL など）を返す
+  - JSON-RPC エンドポイント: `DEFAULT_RPC_URL` でメッセージを受信・処理する
+
+OTel との連携:
+  OpenTelemetryMiddleware が ASGI レイヤで W3C traceparent ヘッダを抽出し、
+  呼び出し元エージェントのトレースを継続する（新しいルートスパンを起こさない）。
+
+公開インタフェース（Tasks 7/8/9 が依存するため変更禁止）:
     build_agent_app(*, name, description, url, handler) -> ASGI app
-    handler signature: async def (text: str) -> str
+    handler シグネチャ: async def (text: str) -> str
 """
 
 from a2a.server.agent_execution import AgentExecutor, RequestContext
@@ -30,43 +39,55 @@ from starlette.middleware import Middleware
 
 
 class _HandlerExecutor(AgentExecutor):
-    """Wraps a plain ``async def (text) -> str`` handler in the AgentExecutor ABC."""
+    """プレーンな `async def (text) -> str` ハンドラを AgentExecutor ABC でラップする。
+
+    A2A SDK の AgentExecutor はリクエストコンテキストとイベントキューを扱う
+    抽象クラスだが、ほとんどのエージェントは「テキストを受け取ってテキストを返す」
+    だけでよいため、このクラスで煩雑さを隠蔽する。
+    """
 
     def __init__(self, handler):
         self._handler = handler
 
     async def execute(self, context: RequestContext, event_queue: EventQueue) -> None:
+        """リクエストのテキストを取り出してハンドラを呼び、結果を A2A Message で返す。"""
         text = context.get_user_input()
         reply = await self._handler(text)
 
-        # Build an agent Message with a single text Part
+        # エージェントの返答を A2A プロトコルの Message + Part 形式に組み立てる。
+        # parts はテキストパーツ 1 個で構成するシンプルな形式。
         msg = Message()
         msg.role = Role.Value("ROLE_AGENT")
         part: Part = msg.parts.add()
         part.text = reply
 
+        # イベントキューに積むことで A2A SDK がレスポンスとして返送する。
         await event_queue.enqueue_event(msg)
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
+        # このリファレンス実装ではキャンセルは未実装。
         raise NotImplementedError
 
 
 def build_agent_app(*, name: str, description: str, url: str, handler) -> Starlette:
-    """Build an A2A-compliant Starlette ASGI application.
+    """A2A 準拠の Starlette ASGI アプリを構築する。
 
     Args:
-        name: Human-readable agent name (also used as the Agent Card ``name``).
-        description: Short description of the agent.
-        url: The public base URL for this agent (e.g. ``http://localhost:8001``).
-        handler: ``async def (text: str) -> str`` — the agent's business logic.
+        name: エージェントの人間可読な名前。Agent Card の `name` フィールドにもなる。
+        description: エージェントの短い説明文。
+        url: このエージェントの公開ベース URL（例: "http://localhost:8001"）。
+            Agent Card の URL と JSON-RPC エンドポイントの組み立てに使用する。
+        handler: `async def (text: str) -> str` — エージェントのビジネスロジック本体。
 
     Returns:
-        A Starlette ASGI application.
+        OTel ASGI ミドルウェアを含む Starlette アプリ。
     """
-    # The JSON-RPC endpoint lives at DEFAULT_RPC_URL ("/") relative to the base
-    # URL, so the absolute RPC URL is url + DEFAULT_RPC_URL.
+    # JSON-RPC エンドポイントの絶対 URL を組み立てる。
+    # DEFAULT_RPC_URL は "/" なので、"http://localhost:8001" + "/" = "http://localhost:8001/"。
     rpc_url_absolute = url.rstrip("/") + DEFAULT_RPC_URL  # e.g. "http://test/"
 
+    # Agent Card: このエージェントのメタ情報。A2A クライアントが最初に取得して
+    # 呼び出せるスキルや URL を確認するために使う（サービスディスカバリ的な役割）。
     card = AgentCard(
         name=name,
         description=description,
@@ -91,6 +112,8 @@ def build_agent_app(*, name: str, description: str, url: str, handler) -> Starle
         ],
     )
 
+    # InMemoryTaskStore: A2A タスクの状態を in-process メモリに保持する。
+    # スケールアウト時は Redis など外部ストアに差し替える必要がある。
     task_store = InMemoryTaskStore()
     executor = _HandlerExecutor(handler)
     request_handler = DefaultRequestHandler(
@@ -104,7 +127,8 @@ def build_agent_app(*, name: str, description: str, url: str, handler) -> Starle
         rpc_url=DEFAULT_RPC_URL,
     )
 
-    # Server-side trace context propagation: the A2A caller (httpx, instrumented)
-    # injects W3C traceparent on the outbound request; this ASGI middleware extracts
-    # it so this agent's spans continue the SAME trace instead of starting a new root.
+    # サーバ側のトレースコンテキスト伝播:
+    # A2A 呼び出し元（httpx + HTTPXClientInstrumentor）が outbound リクエストに
+    # W3C traceparent ヘッダを注入する。この ASGI ミドルウェアがそれを抽出することで、
+    # このエージェントのスパンが呼び出し元のトレースの子スパンとして繋がる。
     return Starlette(routes=routes, middleware=[Middleware(OpenTelemetryMiddleware)])

@@ -1,3 +1,11 @@
+"""
+kb_mcp/data.py — ナレッジベースの静的データ。
+
+KB_DOCS はインメモリのサポート記事リスト。
+本番相当では外部 DB や検索エンジンに置き換えるが、教材用途ではここに直書きする。
+データ行自体は自明なのでコメントは付けない。
+"""
+
 KB_DOCS = [
     {"id": "kb-1", "title": "How to reset your password",
      "text": "Go to settings, click reset password, check your email.",
