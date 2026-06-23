@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 
-from services._shared.faults import is_fault_enabled
+from services._shared.faults import is_fault_enabled, maybe_bloat_context
 from services._shared.llm import LLMClient
 from services._shared.mcp_client import McpToolClient
 from services._shared.obs import attributes as A
@@ -29,6 +29,9 @@ def build_handler(
                 # Fault active: answer anyway with no grounding -> hallucination risk.
                 span.set_attribute(A.SUPPORT_FAULT, "hallucination")
             context = "\n\n".join(f"{h['title']}: {h['text']}" for h in hits)
+            context = maybe_bloat_context(context)
+            if is_fault_enabled("cost_bloat"):
+                span.set_attribute(A.SUPPORT_FAULT, "cost_bloat")
             prompt = f"Knowledge base context:\n{context}\n\nUser question: {text}"
             resp = await llm.chat(model=model, system=_SYSTEM, prompt=prompt)
             return resp.text

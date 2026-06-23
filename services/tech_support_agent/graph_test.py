@@ -58,3 +58,27 @@ async def test_handler_grounds_answer_and_emits_agent_span(monkeypatch, span_exp
     assert agent_span.attributes[A.SUPPORT_KB_HITS] == 1
     chat_span = next(s for s in span_exporter.get_finished_spans() if s.name.startswith("chat "))
     assert chat_span.parent is not None and chat_span.parent.span_id == agent_span.context.span_id
+
+
+async def test_cost_bloat_marks_span_and_enlarges_prompt(monkeypatch, span_exporter):
+    monkeypatch.setenv("SEED_COST_BLOAT", "true")
+    monkeypatch.setenv("COST_BLOAT_REPEAT", "10")
+    monkeypatch.delenv("SEED_HALLUCINATION", raising=False)
+
+    captured = {}
+
+    class _CapturingLLM:
+        async def chat(self, *, model, system, prompt):
+            from services._shared.llm import LLMResponse
+            captured["prompt"] = prompt
+            return LLMResponse(text="ok", model=model, input_tokens=0,
+                               output_tokens=0, finish_reason="stop")
+
+    mcp = _FakeMcp([{"id": "kb-1", "title": "T", "text": "short context"}])
+    handler = build_handler(mcp=mcp, llm=_CapturingLLM(), model="m")
+    await handler("a grounded question")
+
+    assert len(captured["prompt"]) > 10 * len("short context")
+    agent_span = next(s for s in span_exporter.get_finished_spans()
+                      if s.name == "invoke_agent tech-support-agent")
+    assert agent_span.attributes[A.SUPPORT_FAULT] == "cost_bloat"

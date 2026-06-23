@@ -48,3 +48,26 @@ async def test_maybe_inject_latency_noop_when_disabled(monkeypatch):
     start = time.monotonic()
     await faults.maybe_inject_latency()
     assert time.monotonic() - start < 0.02
+
+
+def test_maybe_bloat_context_noop_when_disabled(monkeypatch):
+    monkeypatch.delenv("SEED_COST_BLOAT", raising=False)
+    assert faults.maybe_bloat_context("ctx") == "ctx"
+
+
+def test_maybe_bloat_context_inflates_when_enabled(monkeypatch):
+    monkeypatch.setenv("SEED_COST_BLOAT", "true")
+    monkeypatch.setenv("COST_BLOAT_REPEAT", "10")
+    out = faults.maybe_bloat_context("ctx")
+    assert len(out) > 10 * len("ctx")
+
+
+def test_env_float_falls_back_on_non_numeric(monkeypatch):
+    monkeypatch.setenv("MCP_LATENCY_SECONDS", "abc")
+    monkeypatch.setenv("SEED_MCP_LATENCY", "true")
+    assert faults.latency_seconds() == 2.0  # default, not a crash
+
+
+def test_env_int_falls_back_on_non_numeric(monkeypatch):
+    monkeypatch.setenv("COST_BLOAT_REPEAT", "xyz")
+    assert faults._env_int("COST_BLOAT_REPEAT", 20) == 20
