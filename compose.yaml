@@ -11,6 +11,12 @@ x-build: &build
 x-otel-env: &otel-env
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
 
+x-python-healthcheck: &python-healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 10s
+
 services:
   lgtm:
     container_name: lgtm
@@ -43,7 +49,11 @@ services:
       FASTMCP_HOST: "0.0.0.0"
       FASTMCP_PORT: "8000"
     depends_on:
-      - otel-collector
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 8000), 2).close()\""]
+      <<: *python-healthcheck
 
   billing-mcp:
     container_name: billing-mcp
@@ -56,7 +66,11 @@ services:
       FASTMCP_HOST: "0.0.0.0"
       FASTMCP_PORT: "8001"
     depends_on:
-      - otel-collector
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 8001), 2).close()\""]
+      <<: *python-healthcheck
 
   orders-mcp:
     container_name: orders-mcp
@@ -69,7 +83,11 @@ services:
       FASTMCP_HOST: "0.0.0.0"
       FASTMCP_PORT: "8002"
     depends_on:
-      - otel-collector
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 8002), 2).close()\""]
+      <<: *python-healthcheck
 
   ticket-mcp:
     container_name: ticket-mcp
@@ -82,7 +100,11 @@ services:
       FASTMCP_HOST: "0.0.0.0"
       FASTMCP_PORT: "8003"
     depends_on:
-      - otel-collector
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 8003), 2).close()\""]
+      <<: *python-healthcheck
 
   tech-support-agent:
     container_name: tech-support-agent
@@ -97,9 +119,15 @@ services:
       LLM_GATEWAY_URL: "http://kong:8000/v1/anthropic"
       LLM_PROVIDER: "anthropic"
     depends_on:
-      - kb-mcp
-      - otel-collector
-      - kong
+      kb-mcp:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 9002), 2).close()\""]
+      <<: *python-healthcheck
 
   billing-agent:
     container_name: billing-agent
@@ -114,9 +142,15 @@ services:
       LLM_GATEWAY_URL: "http://kong:8000/v1/anthropic"
       LLM_PROVIDER: "anthropic"
     depends_on:
-      - billing-mcp
-      - otel-collector
-      - kong
+      billing-mcp:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 9003), 2).close()\""]
+      <<: *python-healthcheck
 
   escalation-agent:
     container_name: escalation-agent
@@ -132,9 +166,15 @@ services:
       LLM_PROVIDER: "openai"
       LLM_MODEL: "gpt-4o-mini"
     depends_on:
-      - ticket-mcp
-      - otel-collector
-      - kong
+      ticket-mcp:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 9005), 2).close()\""]
+      <<: *python-healthcheck
 
   returns-agent:
     container_name: returns-agent
@@ -150,10 +190,17 @@ services:
       LLM_GATEWAY_URL: "http://kong:8000/v1/anthropic"
       LLM_PROVIDER: "anthropic"
     depends_on:
-      - orders-mcp
-      - escalation-agent
-      - otel-collector
-      - kong
+      orders-mcp:
+        condition: service_healthy
+      escalation-agent:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 9004), 2).close()\""]
+      <<: *python-healthcheck
 
   triage-agent:
     container_name: triage-agent
@@ -171,11 +218,19 @@ services:
       LLM_PROVIDER: "openai"
       TRIAGE_LLM_MODEL: "gpt-4o-mini"
     depends_on:
-      - tech-support-agent
-      - billing-agent
-      - returns-agent
-      - otel-collector
-      - kong
+      tech-support-agent:
+        condition: service_healthy
+      billing-agent:
+        condition: service_healthy
+      returns-agent:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+      kong:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 9001), 2).close()\""]
+      <<: *python-healthcheck
 
   frontend-api:
     container_name: frontend-api
@@ -189,8 +244,13 @@ services:
     ports:
       - "9000:9000"
     depends_on:
-      - triage-agent
-      - otel-collector
+      triage-agent:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('localhost', 9000), 2).close()\""]
+      <<: *python-healthcheck
 
   kong:
     container_name: kong
@@ -210,9 +270,16 @@ services:
     volumes:
       - "./config/kong/kong.yml:/kong/kong.yml:ro"
     depends_on:
-      - otel-collector
+      otel-collector:
+        condition: service_started
     # Proxy port intentionally NOT published (a separate Kong owns this host's :8000).
     # Agents reach it at http://kong:8000 over llm-o11y-network.
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
 networks:
   llm-o11y-network:

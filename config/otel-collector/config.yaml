@@ -6,10 +6,10 @@ receivers:
 processors:
   batch: {}
 exporters:
-  otlphttp/lgtm:
+  otlp_http/lgtm:
     endpoint: http://lgtm:4318
 service:
   pipelines:
-    traces:  { receivers: [otlp], processors: [batch], exporters: [otlphttp/lgtm] }
-    metrics: { receivers: [otlp], processors: [batch], exporters: [otlphttp/lgtm] }
-    logs:    { receivers: [otlp], processors: [batch], exporters: [otlphttp/lgtm] }
+    traces:  { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
+    metrics: { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
+    logs:    { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
