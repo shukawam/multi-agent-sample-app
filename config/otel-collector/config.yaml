@@ -3,6 +3,14 @@ receivers:
     protocols:
       http: { endpoint: 0.0.0.0:4318 }
       grpc: { endpoint: 0.0.0.0:4317 }
+  prometheus/kong:
+    config:
+      scrape_configs:
+        - job_name: kong-ai-gateway
+          scrape_interval: 15s
+          metrics_path: /metrics
+          static_configs:
+            - targets: ['kong:8001']
 processors:
   batch: {}
 exporters:
@@ -21,5 +29,5 @@ exporters:
 service:
   pipelines:
     traces:  { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm, otlp_http/langfuse] }
-    metrics: { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
+    metrics: { receivers: [otlp, prometheus/kong], processors: [batch], exporters: [otlp_http/lgtm] }
     logs:    { receivers: [otlp], processors: [batch], exporters: [otlp_http/lgtm] }
