@@ -17,8 +17,9 @@
 - 分散マルチエージェント構成で、サービス境界を越える trace context 伝播を体験できる。
 - OTel GenAI セマンティック規約の主要属性・メトリクスを実際に出力し、可視化する。
 - MCP ツール呼び出し / A2A 委譲を計装し、規約ベースの属性を付与する。
-- 「汎用観測 vs LLM特化観測」「OTel GenAI規約 vs OpenInference」など、**規約の断片化**を対比教材として示せる。
-- 意図的に仕込んだ問題（誤ルーティング、ハルシネーション、遅延、コスト急増、リトライ嵐、計装漏れ）を観測 → 改善できる。
+- 「汎用観測（Tempo/Grafana）vs LLM特化観測（Langfuse）」を同一 OTel データで並置して見せる。
+- **主題＝改善サイクル**: 意図的に仕込んだ問題（誤ルーティング、ハルシネーション、遅延、コスト急増、リトライ嵐、計装漏れ）を**標準的な計装（既存のトレース／メトリクス）で観測 → 仮説 → 改善 → 評価で再測定**できる。
+- `docker compose up` で全スタックが立ち上がり、シナリオ再現スクリプトで負荷を流せる。
 - `docker compose up` で全スタックが立ち上がり、シナリオ再現スクリプトで負荷を流せる。
 
 **Non-Goals**
@@ -78,7 +79,7 @@ MCPサーバ(計装)          ┘                                    │        
 
 - Collector の traces パイプラインに **2つの exporter を並べてファンアウト**（Tempo と Langfuse）。
 - ローカルは簡易化のため `grafana/otel-lgtm` オールインワンを LGTM 層に使い、その手前に `otel/opentelemetry-collector-contrib` を置いて二系統トレース振り分けを行う。
-- **対比教材**: Phoenix（OpenInference, `llm.*`）をオプションで追加し、Langfuse（OTel GenAI, `gen_ai.usage.input_tokens`）と並置して規約の違いを見せる。
+- 同一の OTel GenAI トレースを Tempo（汎用観測）と Langfuse（LLM特化観測）の両方に振り分けて並置する（Phoenix/OpenInference 対比は本スコープ外＝採用しない）。
 
 ## 技術スタック（バージョンは執筆時に再確認・ピン留め）
 
@@ -86,8 +87,8 @@ MCPサーバ(計装)          ┘                                    │        
 - **A2A**: `a2a-sdk`（Linux Foundation, JSON-RPC over HTTP, Agent Card, `telemetry` extra）。`pip install "a2a-sdk[http-server,telemetry]"`
 - **MCP**: `mcp`（FastMCP, `transport="streamable-http"`）。※ v2 がロードマップにあるためバージョンをピン留めする
 - **ゲートウェイ**: Kong AI Gateway。**既定は `ai-proxy-advanced`**（複数プロバイダの balancer/failover が観測題材になるため。Enterprise）。**読者再現用フォールバックとして `ai-proxy` 2ルート構成**（OSS）も用意。`opentelemetry` + `prometheus`（`ai_metrics: true`, `log_statistics: true`）プラグインを有効化。DB-less（`KONG_DECLARATIVE_CONFIG`）
-- **観測**: `otel/opentelemetry-collector-contrib` + `grafana/otel-lgtm`（Tempo/Loki/Prometheus/Grafana）+ Langfuse（self-host）+ 任意 Phoenix
-- **計装方針**: 「OTel GenAI 規約を見せる本」なので、**OTel ネイティブ計装（`opentelemetry-instrumentation-*`）+ 要所の手動スパン**を主軸にする。LangGraph は一次 OTel 計装が無いため、LangChain 計装または `LANGSMITH_OTEL_ENABLED=true` 経由で取得。OpenInference / OpenLLMetry は「別系統の規約」として比較用に紹介
+- **観測**: `otel/opentelemetry-collector-contrib` + `grafana/otel-lgtm`（Tempo/Loki/Prometheus/Grafana）+ Langfuse（self-host）
+- **計装方針**: 「OTel GenAI 規約を見せる本」なので、**OTel ネイティブ計装（`opentelemetry-instrumentation-*`）+ 要所の手動スパン**を主軸にする。LangGraph は一次 OTel 計装が無いため、LangChain 計装または `LANGSMITH_OTEL_ENABLED=true` 経由で取得
 - **起動**: `docker compose`
 
 ### 計装で押さえる属性・メトリクス（OTel GenAI、いずれも Development ステータス）
@@ -146,14 +147,14 @@ docs/                  # 章立てと観測ガイド（書籍ドラフト連携�
 
 1. **最小骨格**: `frontend-api → triage-agent → tech-support-agent → kb-mcp`、OTel 基本トレース + Collector + `grafana/otel-lgtm`。サービス間 trace context 伝播が Grafana で1本に繋がることを確認。
 2. **全エージェント + A2A チェーン + Kong AI Gateway**: 残りのエージェント/MCP を追加、二次エスカレーション、LLM を Kong 経由に。
-3. **観測フル装備**: GenAI 規約属性の付与、Kong の `gen_ai.*`/`ai_llm_*` 出力、Langfuse への振り分け、Grafana ダッシュボード、（任意）Phoenix 対比。
+3. **観測フル装備**: GenAI 規約属性の付与、Kong の `gen_ai.*`/`ai_llm_*` 出力、Langfuse への振り分け、Grafana ダッシュボード。
 4. **仕込み問題 + 評価 + 改善サイクル**: 問題スイッチ、`evals/`、シナリオスクリプト、章立てドキュメント。
 
 ## 検証（エンドツーエンド）
 
 - `docker compose up` で全スタック起動 → `frontend-api` に問い合わせを投げる。
 - **トレース**: Grafana(Tempo) で1リクエストが frontend → triage → 専門 → MCP → LLM(Kong) まで1トレースに繋がる。各 LLM スパンに `gen_ai.*`、MCP スパンに `mcp.*`/`gen_ai.tool.*` が付与されている。
-- **LLM特化**: 同じトレースが Langfuse に届き、トークン/モデル/（opt-in時）プロンプト内容が見える。Phoenix を入れた場合は `gen_ai.*` と `llm.*` の差を並置。
+- **LLM特化**: 同じトレースが Langfuse に届き、トークン/モデル/（opt-in時）プロンプト内容が見える。
 - **メトリクス**: Prometheus に `gen_ai.client.token.usage` と Kong `ai_llm_tokens_total` / `ai_llm_cost_total` が出る。
 - **改善サイクル**: 問題スイッチを ON → ダッシュボード/トレースで症状を観測 → 改善（プロンプト/ルーティング/閾値）→ 同シナリオ再実行で改善を再計測。
 - **eval**: `evals/` ランナーでゴールデンセットを流し、ルーティング正解率・回答品質の前後比較を出力。
@@ -177,5 +178,5 @@ docs/                  # 章立てと観測ガイド（書籍ドラフト連携�
 - OTel GenAI 解説: https://opentelemetry.io/blog/2026/genai-observability/
 - Python 計装: https://pypi.org/project/opentelemetry-instrumentation-langchain/ , https://github.com/Arize-ai/openinference , https://github.com/traceloop/openllmetry
 - Kong AI Gateway: https://developer.konghq.com/plugins/ai-proxy-advanced/ , https://developer.konghq.com/ai-gateway/monitor-ai-llm-metrics/ , https://developer.konghq.com/plugins/opentelemetry/
-- Langfuse / Phoenix: https://langfuse.com/integrations/native/opentelemetry , https://arize.com/docs/phoenix/tracing/llm-traces
+- Langfuse: https://langfuse.com/integrations/native/opentelemetry
 - 観測スタック: https://github.com/grafana/docker-otel-lgtm , https://grafana.com/docs/loki/latest/send-data/otel/

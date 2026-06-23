@@ -26,7 +26,7 @@
 - A2A: `a2a-sdk`（`[http-server,telemetry]` extra）
 - MCP: `mcp`（FastMCP, `transport="streamable-http"`）
 - Gateway: Kong AI Gateway（既定 `ai-proxy-advanced` / 再現用に OSS `ai-proxy` 2ルートも同梱、DB-less）
-- 観測: `otel/opentelemetry-collector-contrib` + `grafana/otel-lgtm` + Langfuse（self-host）+ 任意 Phoenix
+- 観測: `otel/opentelemetry-collector-contrib` + `grafana/otel-lgtm` + Langfuse（self-host）
 - 計装: **OTel ネイティブ計装 + 要所の手動スパン**を主軸（理由は下記スキル参照）
 
 ## リポジトリ構成
