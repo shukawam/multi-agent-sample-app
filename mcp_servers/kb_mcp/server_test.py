@@ -1,4 +1,4 @@
-from mcp_servers.kb_mcp.server import search_kb
+from mcp_servers.kb_mcp.server import _kb_tool, search_kb
 
 
 def test_search_kb_finds_by_keyword():
@@ -9,9 +9,6 @@ def test_search_kb_finds_by_keyword():
 
 def test_search_kb_returns_empty_on_no_match():
     assert search_kb("zzz-nonexistent-topic") == []
-
-
-from mcp_servers.kb_mcp.server import _kb_tool
 
 
 async def test_kb_tool_returns_hits_without_latency(monkeypatch):

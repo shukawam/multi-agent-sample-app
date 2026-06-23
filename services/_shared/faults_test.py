@@ -1,3 +1,5 @@
+import time
+
 from services._shared import faults
 
 
@@ -20,9 +22,6 @@ def test_is_fault_enabled_falsey(monkeypatch):
 def test_active_faults_lists_enabled(monkeypatch):
     monkeypatch.setenv("SEED_MISROUTING", "true")
     assert "misrouting" in faults.active_faults()
-
-
-import time
 
 
 def test_latency_seconds_zero_when_disabled(monkeypatch):

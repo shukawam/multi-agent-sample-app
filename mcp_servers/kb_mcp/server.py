@@ -3,6 +3,7 @@ import os
 from mcp.server.fastmcp import FastMCP
 
 from mcp_servers.kb_mcp.data import KB_DOCS
+from services._shared.faults import maybe_inject_latency
 
 # FastMCP は既定で 127.0.0.1 にバインドするため、他コンテナから到達できない。
 # コンテナ間で叩けるよう 0.0.0.0 を既定にする（env で上書き可）。
@@ -21,10 +22,17 @@ def search_kb(query: str) -> list[dict]:
     return hits
 
 
-@mcp.tool()
-def search_knowledge_base(query: str) -> list[dict]:
-    """Search the support knowledge base for articles relevant to the query."""
+async def _kb_tool(query: str) -> list[dict]:
+    # Seeded latency spike (SEED_MCP_LATENCY): a slow data source. Surfaces on the
+    # client-side execute_tool span duration — kb-mcp emits no span of its own.
+    await maybe_inject_latency()
     return search_kb(query)
+
+
+@mcp.tool()
+async def search_knowledge_base(query: str) -> list[dict]:
+    """Search the support knowledge base for articles relevant to the query."""
+    return await _kb_tool(query)
 
 
 if __name__ == "__main__":
