@@ -14,7 +14,7 @@ def create_app():
     }
     handler = build_handler(
         llm=gateway_llm_from_env(),
-        model=os.getenv("TRIAGE_LLM_MODEL", "claude-haiku-4-5-20251001"),
+        model=os.getenv("TRIAGE_LLM_MODEL", "gpt-4o-mini"),
         downstreams=downstreams)
     return build_agent_app(
         name="triage-agent", description="Routes support requests to a specialist.",
